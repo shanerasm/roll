@@ -6,8 +6,8 @@ A GitHub Action that rickrolls your pipeline - your logs, your job summary,
 your artifacts, your pull requests, and (with a self-hosted runner) your
 actual physical surroundings.
 
-[![Rickroll Demo](https://github.com/shanerasm/rickroll-action/actions/workflows/demo.yml/badge.svg)](https://github.com/shanerasm/rickroll-action/actions/workflows/demo.yml)
-![Astley daily commit](https://github.com/shanerasm/rickroll-action/actions/workflows/astley-commit.yml/badge.svg)
+[![Rickroll Demo](https://github.com/shanerasm/roll/actions/workflows/demo.yml/badge.svg)](https://github.com/shanerasm/roll/actions/workflows/demo.yml)
+![Astley daily commit](https://github.com/shanerasm/roll/actions/workflows/astley-commit.yml/badge.svg)
 ![Rickroll rate](https://img.shields.io/badge/rickroll_rate-100%25-red)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # ... your actual build ...
-      - uses: shanerasm/rickroll-action@v1
+      - uses: shanerasm/roll@v1
         with:
           chaos_level: "1"
 ```
@@ -63,7 +63,7 @@ self-hosted runner on any machine with audio (a home server, a gaming PC,
 a kitchen Mac Mini), then:
 
 ```yaml
-- uses: shanerasm/rickroll-action@v1
+- uses: shanerasm/roll@v1
   with:
     chaos_level: "3"
     audio: "1"
@@ -86,7 +86,7 @@ it's in the artifact, grab it and go.
 It's a plain composite action. Point it at any repo, any org:
 
 ```yaml
-- uses: shanerasm/rickroll-action@v1
+- uses: shanerasm/roll@v1
 ```
 
 Org-wide rickroll day: call it from a reusable workflow across every repo
