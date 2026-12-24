@@ -1,5 +1,5 @@
 name: "Rickroll Action"
-description: "Never gonna give you up - rickroll your CI pipeline at any chaos level."
+description: "Rickroll your CI logs, job summaries, PRs, and optionally your living room."
 author: "shanerasm"
 
 branding:
@@ -12,25 +12,44 @@ inputs:
     required: false
     default: "1"
   audio:
-    description: "Play actual audio on the runner (self-hosted runners with speakers). 1/0"
+    description: "Play actual audio on the runner or LAN target (needs yt-dlp plus mpv or afplay). 1/0"
     required: false
     default: "0"
   lan_host:
-    description: "chaos 3: host to blast, e.g. a Tailscale name (neo, mediaserver...)"
+    description: "chaos 3: host to blast (Tailscale name, LAN IP, anything ssh reaches)"
     required: false
     default: ""
   lan_user:
-    description: "chaos 3: ssh user on lan_host"
-    required: false
-    default: "shaner"
-  lan_ssh_key:
-    description: "chaos 3: private key (full contents of an ed25519 key) authorized on lan_host"
+    description: "chaos 3: ssh user on lan_host (required at level 3)"
     required: false
     default: ""
+  lan_ssh_key:
+    description: "chaos 3: full contents of a private key authorized on lan_host"
+    required: false
+    default: ""
+  lan_known_hosts:
+    description: "chaos 3: known_hosts line(s) for lan_host; falls back to ssh-keyscan"
+    required: false
+    default: ""
+
+outputs:
+  artifact-name:
+    description: "Name of the uploaded artifact (empty when chaos_level is 0)"
+    value: ${{ steps.evidence.outputs.name }}
 
 runs:
   using: "composite"
   steps:
+    - name: "Validate inputs"
+      shell: bash
+      env:
+        CHAOS: ${{ inputs.chaos_level }}
+      run: |
+        case "$CHAOS" in
+          0|1|2|3) ;;
+          *) echo "::error::chaos_level must be 0, 1, 2 or 3 (got: '$CHAOS')"; exit 1 ;;
+        esac
+
     - name: "Roll"
       shell: bash
       env:
@@ -54,25 +73,29 @@ runs:
         fi
 
     - name: "Package the evidence"
+      id: evidence
       shell: bash
       env:
         CHAOS: ${{ inputs.chaos_level }}
+        RUN_ID: ${{ github.run_id }}
       run: |
         if [ "$CHAOS" -ge 1 ]; then
-          mkdir -p never-gonna-let-you-down
-          cp "$GITHUB_ACTION_PATH/scripts/open_me.sh" never-gonna-let-you-down/
-          cp "$GITHUB_ACTION_PATH/scripts/roll.sh" never-gonna-let-you-down/
-          bash "$GITHUB_ACTION_PATH/scripts/roll.sh" --lyrics-only > never-gonna-let-you-down/never_gonna_give_you_up.txt
-          zip -qr never-gonna-let-you-down.zip never-gonna-let-you-down
+          d="$(mktemp -d "${RUNNER_TEMP:-/tmp}/rickroll-evidence-XXXXXX")"
+          cp "$GITHUB_ACTION_PATH/scripts/roll.sh" "$d/"
+          cp "$GITHUB_ACTION_PATH/scripts/open_me.sh" "$d/"
+          bash "$GITHUB_ACTION_PATH/scripts/roll.sh" --lyrics-only > "$d/never_gonna_give_you_up.txt"
+          echo "dir=$d" >> "$GITHUB_OUTPUT"
+          echo "name=never-gonna-let-you-down-$RANDOM-$RUN_ID" >> "$GITHUB_OUTPUT"
         fi
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f436bb7de4 # v4.6.2
       if: ${{ inputs.chaos_level != '0' }}
+      continue-on-error: true
       with:
-        name: never-gonna-let-you-down
-        path: never-gonna-let-you-down.zip
+        name: ${{ steps.evidence.outputs.name }}
+        path: ${{ steps.evidence.outputs.dir }}
 
-    - name: "PR comment"
+    - name: "PR comment (idempotent)"
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
@@ -81,9 +104,18 @@ runs:
         CHAOS: ${{ inputs.chaos_level }}
       run: |
         if [ "$CHAOS" -ge 2 ] && [ -n "$PR_NUM" ]; then
-          gh pr comment "$PR_NUM" --repo "$REPO" \
-            --body "Never gonna let you down. Reviewed by Astley: https://www.youtube.com/watch?v=dQw4w9WgXcQ" \
-            || echo "comment failed (fine, we move on)"
+          marker="<!-- rickroll-action -->"
+          body="$marker
+        Never gonna give you up. Reviewed by Astley: https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+          existing="$(gh api "repos/$REPO/issues/$PR_NUM/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" 2>/dev/null | head -1)"
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -f body="$body" >/dev/null \
+              || echo "::warning::could not update PR comment"
+          else
+            gh api "repos/$REPO/issues/$PR_NUM/comments" -f body="$body" >/dev/null \
+              || echo "::warning::could not comment (fork PRs get a read-only token; needs pull-requests: write)"
+          fi
         fi
 
     - name: "LAN blast"
@@ -93,15 +125,36 @@ runs:
         LAN_HOST: ${{ inputs.lan_host }}
         LAN_USER: ${{ inputs.lan_user }}
         LAN_KEY: ${{ inputs.lan_ssh_key }}
+        LAN_KNOWN_HOSTS: ${{ inputs.lan_known_hosts }}
       run: |
-        if [ "$CHAOS" -ge 3 ] && [ -n "$LAN_HOST" ]; then
-          mkdir -p "$HOME/.ssh"
-          printf '%s\n' "$LAN_KEY" > "$HOME/.ssh/id_rick"
-          chmod 600 "$HOME/.ssh/id_rick"
-          SSH="ssh -i $HOME/.ssh/id_rick -o StrictHostKeyChecking=no -o ConnectTimeout=10"
-          SCP="scp -i $HOME/.ssh/id_rick -o StrictHostKeyChecking=no"
-          $SCP "$GITHUB_ACTION_PATH/scripts/roll.sh" "$LAN_USER@$LAN_HOST":/tmp/rickroll.sh
-          $SSH "$LAN_USER@$LAN_HOST" 'RICKROLL_AUDIO=1 bash /tmp/rickroll.sh' \
-            && echo "Blasted Astley onto $LAN_HOST" \
-            || echo "LAN blast failed - the roll continues in the log at least"
+        if [ "$CHAOS" -ge 3 ]; then
+          if [ -z "$LAN_HOST" ] || [ -z "$LAN_USER" ] || [ -z "$LAN_KEY" ]; then
+            echo "::warning::LAN blast skipped: set lan_host, lan_user and lan_ssh_key"
+            exit 0
+          fi
+          umask 077
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$LAN_KEY" > "$d/key"
+          if [ -n "$LAN_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$LAN_KNOWN_HOSTS" > "$d/known_hosts"
+            verify=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$d/known_hosts")
+          elif ssh-keyscan -T 5 "$LAN_HOST" > "$d/known_hosts" 2>/dev/null && [ -s "$d/known_hosts" ]; then
+            verify=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$d/known_hosts")
+          else
+            verify=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+            echo "::warning::no host key for $LAN_HOST - skipping verification"
+          fi
+          run_ssh() {
+            if command -v timeout >/dev/null 2>&1; then
+              timeout 45 ssh -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 "${verify[@]}" "$@"
+            else
+              ssh -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 "${verify[@]}" "$@"
+            fi
+          }
+          if run_ssh "$LAN_USER@$LAN_HOST" 'bash -s' < "$GITHUB_ACTION_PATH/scripts/roll.sh"; then
+            echo "Blasted Astley onto $LAN_HOST"
+          else
+            echo "::warning::LAN blast failed. Rick gave you up."
+          fi
         fi
