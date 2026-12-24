@@ -1,0 +1,24 @@
+name: Rickroll Demo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      chaos_level:
+        description: "0-3, see README"
+        default: "1"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  rickroll:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          chaos_level: ${{ github.event.inputs.chaos_level || '1' }}
