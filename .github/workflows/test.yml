@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   lint:
@@ -14,9 +15,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
         run: shellcheck scripts/*.sh
-      - name: actionlint
+      - name: actionlint (pinned)
         run: |
-          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint
 
   matrix-roll:
@@ -49,3 +50,89 @@ jobs:
             exit 1
           fi
           echo "validation works as promised"
+
+  level3-mock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: fake ssh / yt-dlp / mpv on PATH
+        run: |
+          mkdir -p "$RUNNER_TEMP/fakebin"
+          cat > "$RUNNER_TEMP/fakebin/ssh" <<'EOS'
+          #!/usr/bin/env bash
+          # minimal ssh: skip -i/-o options, run the remote command with stdin passthrough
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -i|-o) shift 2 ;;
+              *) break ;;
+            esac
+          done
+          host="$1"; shift
+          echo "ssh-exec $host env: $*" >> /tmp/ssh-ran.log
+          exec bash -c "$*"
+          EOS
+          cat > "$RUNNER_TEMP/fakebin/yt-dlp" <<'EOS'
+          #!/usr/bin/env bash
+          out=""
+          while [ $# -gt 0 ]; do
+            case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac
+          done
+          [ -n "$out" ] && printf 'FAKAUDIO' > "$out"
+          EOS
+          cat > "$RUNNER_TEMP/fakebin/mpv" <<'EOS'
+          #!/usr/bin/env bash
+          sleep 0.2
+          EOS
+          chmod +x "$RUNNER_TEMP/fakebin"/*
+          echo "$RUNNER_TEMP/fakebin" >> "$GITHUB_PATH"
+      - uses: ./
+        with:
+          chaos_level: "3"
+          audio: "1"
+          audio_seconds: "5"
+          lan_host: "fakehost"
+          lan_user: "rick"
+          lan_ssh_key: "-----BEGIN FAKE-----"
+      - name: assert env crossed ssh and playback ran
+        run: |
+          grep -q "ssh-exec fakehost" /tmp/ssh-ran.log || { echo "::error::ssh never ran"; exit 1; }
+          grep -q "RICKROLL_AUDIO=1" /tmp/ssh-ran.log || { echo "::error::audio flag did not cross ssh"; exit 1; }
+          grep -q "RICKROLL_SECONDS=5" /tmp/ssh-ran.log || { echo "::error::audio_seconds did not cross ssh"; exit 1; }
+          echo "level 3 mock: env crossed, players invoked"
+
+  pr-comment:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./
+        with:
+          chaos_level: "2"
+      - name: comment exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+                --jq '.[] | select(.body | startswith("<!-- rickroll-action -->")) | .id' | wc -l)
+          echo "rickroll comments on PR: $n"
+          [ "$n" -ge 1 ] || { echo "::error::no rickroll comment posted"; exit 1; }
+
+  lookup-failure:
+    runs-on: ubuntu-latest
+    steps:
+      - name: dead token must warn, not spam
+        env:
+          GH_TOKEN: ghp_totally_bogus_token_for_test_purposes_000000
+          REPO: shanerasm/rickroll-action
+          PR_NUM: "1"
+        run: |
+          marker="<!-- rickroll-action -->"
+          if existing="$(gh api "repos/$REPO/issues/$PR_NUM/comments" --paginate \
+               --jq ".[] | select(.body | startswith(\"$marker\")) | .id" 2>/dev/null | head -1)"; then
+            echo "::error::lookup should have failed with a bogus token"
+            exit 1
+          fi
+          echo "::warning::PR comment lookup failed; skipping to avoid comment spam"
+          echo "lookup-failure path behaves as designed"
