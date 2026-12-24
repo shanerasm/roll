@@ -1,0 +1,107 @@
+name: "Rickroll Action"
+description: "Never gonna give you up - rickroll your CI pipeline at any chaos level."
+author: "shanerasm"
+
+branding:
+  icon: "mic"
+  color: "yellow"
+
+inputs:
+  chaos_level:
+    description: "0 = log rickroll | 1 = + job summary + artifact | 2 = + PR comment | 3 = LAN blast"
+    required: false
+    default: "1"
+  audio:
+    description: "Play actual audio on the runner (self-hosted runners with speakers). 1/0"
+    required: false
+    default: "0"
+  lan_host:
+    description: "chaos 3: host to blast, e.g. a Tailscale name (neo, mediaserver...)"
+    required: false
+    default: ""
+  lan_user:
+    description: "chaos 3: ssh user on lan_host"
+    required: false
+    default: "shaner"
+  lan_ssh_key:
+    description: "chaos 3: private key (full contents of an ed25519 key) authorized on lan_host"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: "Roll"
+      shell: bash
+      env:
+        RICKROLL_AUDIO: ${{ inputs.audio }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/roll.sh"
+
+    - name: "Job summary"
+      shell: bash
+      env:
+        CHAOS: ${{ inputs.chaos_level }}
+      run: |
+        if [ "$CHAOS" -ge 1 ]; then
+          {
+            echo "## Never Gonna Give You Up"
+            echo ""
+            echo "> **Rick Astley - Never Gonna Give You Up** *(Official Video)*"
+            echo "> https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+            echo ""
+            echo "This pipeline has been rickrolled at chaos_level $CHAOS. There is no un-ring."
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: "Package the evidence"
+      shell: bash
+      env:
+        CHAOS: ${{ inputs.chaos_level }}
+      run: |
+        if [ "$CHAOS" -ge 1 ]; then
+          mkdir -p never-gonna-let-you-down
+          cp "$GITHUB_ACTION_PATH/scripts/open_me.sh" never-gonna-let-you-down/
+          cp "$GITHUB_ACTION_PATH/scripts/roll.sh" never-gonna-let-you-down/
+          bash "$GITHUB_ACTION_PATH/scripts/roll.sh" --lyrics-only > never-gonna-let-you-down/never_gonna_give_you_up.txt
+          zip -qr never-gonna-let-you-down.zip never-gonna-let-you-down
+        fi
+
+    - uses: actions/upload-artifact@v4
+      if: ${{ inputs.chaos_level != '0' }}
+      with:
+        name: never-gonna-let-you-down
+        path: never-gonna-let-you-down.zip
+
+    - name: "PR comment"
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUM: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+        CHAOS: ${{ inputs.chaos_level }}
+      run: |
+        if [ "$CHAOS" -ge 2 ] && [ -n "$PR_NUM" ]; then
+          gh pr comment "$PR_NUM" --repo "$REPO" \
+            --body "Never gonna let you down. Reviewed by Astley: https://www.youtube.com/watch?v=dQw4w9WgXcQ" \
+            || echo "comment failed (fine, we move on)"
+        fi
+
+    - name: "LAN blast"
+      shell: bash
+      env:
+        CHAOS: ${{ inputs.chaos_level }}
+        LAN_HOST: ${{ inputs.lan_host }}
+        LAN_USER: ${{ inputs.lan_user }}
+        LAN_KEY: ${{ inputs.lan_ssh_key }}
+      run: |
+        if [ "$CHAOS" -ge 3 ] && [ -n "$LAN_HOST" ]; then
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$LAN_KEY" > "$HOME/.ssh/id_rick"
+          chmod 600 "$HOME/.ssh/id_rick"
+          SSH="ssh -i $HOME/.ssh/id_rick -o StrictHostKeyChecking=no -o ConnectTimeout=10"
+          SCP="scp -i $HOME/.ssh/id_rick -o StrictHostKeyChecking=no"
+          $SCP "$GITHUB_ACTION_PATH/scripts/roll.sh" "$LAN_USER@$LAN_HOST":/tmp/rickroll.sh
+          $SSH "$LAN_USER@$LAN_HOST" 'RICKROLL_AUDIO=1 bash /tmp/rickroll.sh' \
+            && echo "Blasted Astley onto $LAN_HOST" \
+            || echo "LAN blast failed - the roll continues in the log at least"
+        fi
