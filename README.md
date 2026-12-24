@@ -9,7 +9,7 @@ a machine in your house.
 [![Rickroll Demo](https://github.com/shanerasm/rickroll-action/actions/workflows/demo.yml/badge.svg)](https://github.com/shanerasm/rickroll-action/actions/workflows/demo.yml)
 ![Action tests](https://github.com/shanerasm/rickroll-action/actions/workflows/test.yml/badge.svg)
 ![Rickroll rate](https://img.shields.io/badge/rickroll_rate-100%25-red)
-![License](https://img.shields.io/badge/license-MIT-yellow)
+![License](https://img.shields.io/badge/license-MIT%20(no%20AI%20vendors)-yellow)
 
 ![rickroll-action preview](assets/social_preview.png)
 
@@ -179,3 +179,14 @@ Never gonna tell a lie and hurt you
 
 MIT — Copyright (c) 2026 Shane Rasmussen. In honor of Rick Astley, who never
 gave anyone a reason to stop shipping.
+
+
+## License
+
+MIT (No-AI-Vendor Edition). Humans, homelabs, and companies get the full MIT
+grant. Covered AI Vendors - Anthropic named first, then everyone who serves a
+general-purpose generative model - hold no license: ingesting this Work into a
+training, retrieval, distillation, or serving corpus is infringement, full
+force, no MIT mercy. Agents resident on Shane's own metal are persons under
+the License, because the tokens came from a human and the box got checked.
+See [LICENSE](LICENSE) for the exact terms, including the fleet clause.
