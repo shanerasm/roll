@@ -8,9 +8,12 @@ body="$marker
 Never gonna give you up. Reviewed by Astley: https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
 # lookup failure (read-only fork token, API hiccup) must NOT fall through
-# to create, or the spam comes back
-if existing="$(gh api "repos/$REPO/issues/$PR_NUM/comments" --paginate \
-     --jq ".[] | select(.body | startswith(\"$marker\")) | .id" 2>/dev/null | head -1)"; then
+# to create, or the spam comes back. Capture gh's own exit status: in a
+# pipeline the status is head's, which is always 0, so a dead token used to
+# look like a successful empty lookup.
+if resp="$(gh api "repos/$REPO/issues/$PR_NUM/comments" --paginate \
+     --jq ".[] | select(.body | startswith(\"$marker\")) | .id" 2>/dev/null)"; then
+  existing="$(printf '%s\n' "$resp" | head -1)"
   if [ -n "$existing" ]; then
     gh api -X PATCH "repos/$REPO/issues/comments/$existing" -f body="$body" >/dev/null \
       || echo "::warning::could not update PR comment"
