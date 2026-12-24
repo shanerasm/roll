@@ -53,14 +53,18 @@ limited() {
   fi
 }
 
-# Restrained palette: white headline, amber accent, grey body. One green at
-# the end because exit 0 is a success and deserves a color.
+# The Astley palette, sourced from the actual video instead of generic 1987:
+#   39  club blue   - the lighting wash the whole video is drenched in
+#   214 ginger amber- the one warm key light on Rick's hair
+#   245 grey        - warehouse concrete, the deadpan verse
+#   40  green       - exit 0, the only green in the pipe
+#   trench black    - everything uncolored, the coat
+CLUB=39
 AMBER=214
 GREY=245
-WHITE=231
 GREEN=40
 
-headline() { printf '\033[1;38;5;%sm%s\033[0m\n' "$WHITE" "$1"; }
+headline() { printf '\033[1;38;5;%sm%s\033[0m\n' "$CLUB" "$1"; }
 colored() { printf '\033[38;5;%sm%s\033[0m\n' "$1" "$2"; }
 
 DANCE=(' o/  ' '\o/ ' ' o7 ' ' \o/ ' 'o\| ' ' /|o ')
