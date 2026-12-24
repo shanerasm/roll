@@ -1,7 +1,9 @@
 name: Never gonna give you up
 
 # The required status check that always passes.
-# Branch protection: make this mandatory. Suffer accordingly.
+# The JOB is named "Never gonna give you up" - that's the name that shows up
+# in branch protection, because GitHub checks are named after jobs, not workflows.
+# Make it mandatory. Suffer accordingly.
 
 on:
   push:
@@ -9,6 +11,7 @@ on:
 
 jobs:
   check:
+    name: Never gonna give you up
     runs-on: ubuntu-latest
     steps:
       - name: Astley approves everything
