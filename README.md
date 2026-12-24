@@ -6,8 +6,8 @@ A GitHub Action that hijacks your pipeline at four escalating chaos levels —
 from rainbow ANSI in the job log all the way to playing the actual song out
 loud on a machine in your house.
 
-[![Rickroll Demo](https://github.com/shanerasm/roll/actions/workflows/demo.yml/badge.svg)](https://github.com/shanerasm/roll/actions/workflows/demo.yml)
-![Action tests](https://github.com/shanerasm/roll/actions/workflows/test.yml/badge.svg)
+[![Rickroll Demo](https://github.com/shanerasm/rickroll-action/actions/workflows/demo.yml/badge.svg)](https://github.com/shanerasm/rickroll-action/actions/workflows/demo.yml)
+![Action tests](https://github.com/shanerasm/rickroll-action/actions/workflows/test.yml/badge.svg)
 ![Rickroll rate](https://img.shields.io/badge/rickroll_rate-100%25-red)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # ... your actual build ...
-      - uses: shanerasm/roll@v1
+      - uses: shanerasm/rickroll-action@v1
         with:
           chaos_level: "1"
 ```
@@ -50,15 +50,19 @@ get a `::warning::`, never a red X. The roll continues in the log regardless.
 ### Level 3 inputs
 
 ```yaml
-- uses: shanerasm/roll@v1
+- uses: shanerasm/rickroll-action@v1
   with:
     chaos_level: "3"
     audio: "1"
+    audio_seconds: "20"              # playback cap on the target, 1-999
     lan_host: "neo"                  # Tailscale name, LAN IP, whatever ssh reaches
     lan_user: "shaner"
     lan_ssh_key: ${{ secrets.RICK_SSH_KEY }}
     lan_known_hosts: ""              # optional; falls back to ssh-keyscan
 ```
+
+The audio flags cross the ssh boundary explicitly (`RICKROLL_AUDIO=... RICKROLL_SECONDS=... bash -s`)
+— runner env does not teleport, and v1.0.1 learned that the hard way.
 
 Requirements on the target: `bash`, and for audio `yt-dlp` plus `mpv` (Linux)
 or `afplay` (macOS). The key is written to a `mktemp` dir with `umask 077`
