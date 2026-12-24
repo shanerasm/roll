@@ -3,8 +3,8 @@
 **Rickroll your CI logs, job summaries, PRs, and optionally your living room.**
 
 A GitHub Action that hijacks your pipeline at four escalating chaos levels —
-from rainbow ANSI in the job log all the way to playing the actual song out
-loud on a machine in your house.
+from ANSI in the job log all the way to playing the actual song out loud on
+a machine in your house.
 
 [![Rickroll Demo](https://github.com/shanerasm/rickroll-action/actions/workflows/demo.yml/badge.svg)](https://github.com/shanerasm/rickroll-action/actions/workflows/demo.yml)
 ![Action tests](https://github.com/shanerasm/rickroll-action/actions/workflows/test.yml/badge.svg)
@@ -13,9 +13,9 @@ loud on a machine in your house.
 
 ```text
 $ git push
-> NEVER GONNA GIVE YOU UP  (256-color rainbow, dancing stick figure included)
+> NEVER GONNA GIVE YOU UP  (white headline, amber dancer, grey verse)
 > Job summary: hijacked by Astley
-> Artifact: never-gonna-let-you-down-48213-77.zip
+> Artifact: never-gonna-let-you-down-build-48213-1-815.zip
 > 1 build, 1 rickroll, 0 regrets — exit 0
 ```
 
@@ -39,7 +39,7 @@ One step. `chaos_level` is validated (`0`–`3`, anything else fails loudly).
 
 | Level | What happens |
 |---|---|
-| `0` | Rainbow ANSI rickroll streaming through your job log |
+| `0` | ANSI rickroll streaming through your job log |
 | `1` | + Job summary hijacked + `never-gonna-let-you-down-*.zip` artifact (unique per job, run `open_me.sh` inside) |
 | `2` | + Astley comments on the PR — idempotently, one comment per PR that updates in place |
 | `3` | + LAN blast: streams `roll.sh` over ssh to a machine on your network and plays the real thing through its speakers |
@@ -64,7 +64,8 @@ get a `::warning::`, never a red X. The roll continues in the log regardless.
 The audio flags cross the ssh boundary explicitly (`RICKROLL_AUDIO=... RICKROLL_SECONDS=... bash -s`)
 — runner env does not teleport, and v1.0.1 learned that the hard way.
 
-Requirements on the target: `bash`, and for audio `yt-dlp` plus `mpv` (Linux)
+Requirements on the target: `bash`, and for audio `yt-dlp` plus `ffmpeg`
+(`yt-dlp -x` needs it) plus `mpv` (Linux) or `afplay` (macOS).
 or `afplay` (macOS). The key is written to a `mktemp` dir with `umask 077`
 and shredded on exit — no persistent `~/.ssh` litter on self-hosted runners.
 
