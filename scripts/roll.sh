@@ -16,6 +16,7 @@ set -u
 
 FAST=0
 LYRICS_ONLY=0
+played=0
 for arg in "$@"; do
   case "$arg" in
     --fast) FAST=1 ;;
@@ -27,17 +28,28 @@ if [ "${GITHUB_ACTIONS:-}" = "true" ] || [ "${CI:-}" = "true" ]; then FAST=1; fi
 
 S() { [ "$FAST" = 1 ] || sleep "$1"; }
 
+# Runs "$@" for at most $secs. Exit 124 (timeout hit the cap mid-song) counts
+# as success - that is the song playing, not the player dying. Without timeout
+# we check the player is actually still alive after the cap, so an instant
+# crash is not reported as playback.
 limited() {
-  local secs="$1"; shift
+  local secs="$1" rc p
+  shift
   if command -v timeout >/dev/null 2>&1; then
     timeout "$secs" "$@" </dev/null
+    rc=$?
+    [ "$rc" -eq 0 ] || [ "$rc" -eq 124 ]
   else
     "$@" </dev/null &
-    local p=$!
+    p=$!
     sleep "$secs"
-    kill "$p" 2>/dev/null
+    if kill -0 "$p" 2>/dev/null; then
+      kill "$p" 2>/dev/null
+      wait "$p" 2>/dev/null
+      return 0
+    fi
     wait "$p" 2>/dev/null
-    return 0
+    return $?
   fi
 }
 
@@ -64,7 +76,8 @@ dance() {
     done
     printf '\n'
   else
-    for d in "${DANCE[@]}"; do printf '%s\n' "$d"; done
+    # CI logs are not TTYs but they deserve the same amber
+    for d in "${DANCE[@]}"; do printf '\033[38;5;%sm%s\033[0m\n' "$AMBER" "$d"; done
   fi
 }
 
@@ -96,14 +109,19 @@ fi
 # when streamed over ssh 'bash -s'.
 if [ "${RICKROLL_AUDIO:-0}" = "1" ]; then
   # non-interactive ssh has a thin PATH (homebrew installs live elsewhere)
-  export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+  export PATH="/opt/homebrew/bin:/usr/local/bin:${HOME:-/root}/.local/bin:$PATH"
   URL="${RICKROLL_URL:-https://www.youtube.com/watch?v=dQw4w9WgXcQ}"
   SECS="${RICKROLL_SECONDS:-45}"
-  audio_tmp="$(mktemp "${TMPDIR:-/tmp}/rickroll-XXXXXX.m4a")"
-  played=0
+  # mktemp -d, not mktemp file: yt-dlp refuses to clobber a pre-existing
+  # output file, so a pre-created empty .m4a would skip the download
+  audio_dir="$(mktemp -d "${TMPDIR:-/tmp}/rickroll-XXXXXX")"
+  audio_tmp=""
   if command -v yt-dlp >/dev/null 2>&1; then
     if yt-dlp --no-playlist --socket-timeout 10 --retries 2 -x --audio-format m4a \
-         -o "$audio_tmp" "$URL" >/dev/null 2>&1 && [ -s "$audio_tmp" ]; then
+         -o "$audio_dir/rick.%(ext)s" "$URL" >/dev/null 2>&1; then
+      audio_tmp="$(find "$audio_dir" -name 'rick.*' -size +0c 2>/dev/null | head -1)"
+    fi
+    if [ -n "$audio_tmp" ]; then
       if command -v mpv >/dev/null 2>&1; then
         limited "$SECS" mpv --no-video --really-quiet "$audio_tmp" && played=1
       elif command -v afplay >/dev/null 2>&1; then
@@ -113,8 +131,8 @@ if [ "${RICKROLL_AUDIO:-0}" = "1" ]; then
   elif command -v mpv >/dev/null 2>&1; then
     limited "$SECS" mpv --no-video --really-quiet "ytdl://dQw4w9WgXcQ" && played=1
   fi
-  rm -f "$audio_tmp"
-  [ "$played" = 1 ] || echo "roll.sh: no audio played (need yt-dlp plus mpv or afplay)" >&2
+  rm -rf "$audio_dir"
+  [ "$played" = 1 ] || echo "roll.sh: no audio played (need yt-dlp plus ffmpeg plus mpv or afplay)" >&2
 fi
 
 headline "N E V E R   G O N N A   G I V E   Y O U   U P"
@@ -138,3 +156,10 @@ dance 8
 
 headline "T H I S   P I P E L I N E   H A S   B E E N   R I C K R O L L E D"
 colored $GREEN "exit 0 - never gonna let you down"
+
+# audio was asked for and nothing played: distinct code so callers can warn
+# instead of announcing a silent blast as a success
+if [ "${RICKROLL_AUDIO:-0}" = 1 ] && [ "$played" = 0 ]; then
+  exit 3
+fi
+exit 0
