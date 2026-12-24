@@ -12,7 +12,7 @@ inputs:
     required: false
     default: "1"
   audio:
-    description: "Play actual audio on the runner or LAN target (needs yt-dlp plus mpv or afplay). 1/0"
+    description: "Play actual audio on the runner (chaos<3) or LAN target (chaos 3). Needs yt-dlp plus ffmpeg plus mpv or afplay on the target. 1/0"
     required: false
     default: "0"
   audio_seconds:
@@ -46,27 +46,42 @@ runs:
   steps:
     - name: "Validate inputs"
       shell: bash
+      # everything through env: interpolating inputs straight into the script
+      # lets a crafted value execute before the case statement ever sees it
       env:
         CHAOS: ${{ inputs.chaos_level }}
+        AUDIO: ${{ inputs.audio }}
+        SECS: ${{ inputs.audio_seconds }}
       run: |
         case "$CHAOS" in
           0|1|2|3) ;;
           *) echo "::error::chaos_level must be 0, 1, 2 or 3 (got: '$CHAOS')"; exit 1 ;;
         esac
-        case "${{ inputs.audio }}" in
+        case "$AUDIO" in
           0|1) ;;
-          *) echo "::error::audio must be 0 or 1 (got: '${{ inputs.audio }}')"; exit 1 ;;
+          *) echo "::error::audio must be 0 or 1 (got: '$AUDIO')"; exit 1 ;;
         esac
-        case "${{ inputs.audio_seconds }}" in
+        case "$SECS" in
           ''|*[!0-9]*) echo "::error::audio_seconds must be 1-999"; exit 1 ;;
-          *) [ "${{ inputs.audio_seconds }}" -ge 1 ] && [ "${{ inputs.audio_seconds }}" -le 999 ] || { echo "::error::audio_seconds must be 1-999"; exit 1; } ;;
+          *) [ "$SECS" -ge 1 ] && [ "$SECS" -le 999 ] || { echo "::error::audio_seconds must be 1-999"; exit 1; } ;;
         esac
 
     - name: "Roll"
       shell: bash
       env:
-        RICKROLL_AUDIO: ${{ inputs.audio }}
-      run: bash "$GITHUB_ACTION_PATH/scripts/roll.sh"
+        AUDIO_IN: ${{ inputs.audio }}
+        CHAOS: ${{ inputs.chaos_level }}
+        RICKROLL_SECONDS: ${{ inputs.audio_seconds }}
+      run: |
+        # level 3 blasts the LAN target; the runner has no speakers worth waking
+        AUDIO="$AUDIO_IN"
+        [ "$CHAOS" -ge 3 ] && AUDIO=0
+        rc=0
+        RICKROLL_AUDIO="$AUDIO" bash "$GITHUB_ACTION_PATH/scripts/roll.sh" || rc=$?
+        if [ "$rc" -eq 3 ]; then
+          echo "::warning::audio requested but no player on this runner (need yt-dlp plus ffmpeg plus mpv or afplay)"
+        fi
+        exit "$rc"
 
     - name: "Job summary"
       shell: bash
@@ -118,23 +133,7 @@ runs:
         CHAOS: ${{ inputs.chaos_level }}
       run: |
         if [ "$CHAOS" -ge 2 ] && [ -n "$PR_NUM" ]; then
-          marker="<!-- rickroll-action -->"
-          body="$marker
-        Never gonna give you up. Reviewed by Astley: https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-          # lookup failure (read-only fork token, API hiccup) must NOT fall through
-          # to create, or the spam comes back
-          if existing="$(gh api "repos/$REPO/issues/$PR_NUM/comments" --paginate \
-               --jq ".[] | select(.body | startswith(\"$marker\")) | .id" 2>/dev/null | head -1)"; then
-            if [ -n "$existing" ]; then
-              gh api -X PATCH "repos/$REPO/issues/comments/$existing" -f body="$body" >/dev/null \
-                || echo "::warning::could not update PR comment"
-            else
-              gh api "repos/$REPO/issues/$PR_NUM/comments" -f body="$body" >/dev/null \
-                || echo "::warning::could not comment (fork PRs get a read-only token; needs pull-requests: write)"
-            fi
-          else
-            echo "::warning::PR comment lookup failed; skipping to avoid comment spam"
-          fi
+          bash "$GITHUB_ACTION_PATH/scripts/pr_comment.sh"
         fi
 
     - name: "LAN blast"
@@ -166,9 +165,12 @@ runs:
             verify=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
             echo "::warning::no host key for $LAN_HOST - skipping verification"
           fi
+          # the ssh session must outlive download + playback, not just connect
+          SSH_TIMEOUT=45
+          [ "$AUDIO" = "1" ] && SSH_TIMEOUT=$((AUDIO_SECONDS + 90))
           run_ssh() {
             if command -v timeout >/dev/null 2>&1; then
-              timeout 45 ssh -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 "${verify[@]}" "$@"
+              timeout "$SSH_TIMEOUT" ssh -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 "${verify[@]}" "$@"
             else
               ssh -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 "${verify[@]}" "$@"
             fi
@@ -176,9 +178,11 @@ runs:
           # the remote shell does NOT see runner env - pass the audio flags
           # explicitly on the remote command line
           REMOTE_CMD="RICKROLL_AUDIO=$AUDIO RICKROLL_SECONDS=$AUDIO_SECONDS bash -s"
-          if run_ssh "$LAN_USER@$LAN_HOST" "$REMOTE_CMD" < "$GITHUB_ACTION_PATH/scripts/roll.sh"; then
-            echo "Blasted Astley onto $LAN_HOST (audio=$AUDIO, ${AUDIO_SECONDS}s cap)"
-          else
-            echo "::warning::LAN blast failed. Rick gave you up."
-          fi
+          rc=0
+          run_ssh "$LAN_USER@$LAN_HOST" "$REMOTE_CMD" < "$GITHUB_ACTION_PATH/scripts/roll.sh" || rc=$?
+          case "$rc" in
+            0) echo "Blasted Astley onto $LAN_HOST (audio=$AUDIO, ${AUDIO_SECONDS}s cap)" ;;
+            3) echo "::warning::Blasted Astley onto $LAN_HOST but silence: no player there (need yt-dlp plus ffmpeg plus mpv or afplay)" ;;
+            *) echo "::warning::LAN blast failed (ssh rc=$rc). Rick gave you up." ;;
+          esac
         fi
