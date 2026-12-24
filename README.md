@@ -11,9 +11,11 @@ a machine in your house.
 ![Rickroll rate](https://img.shields.io/badge/rickroll_rate-100%25-red)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
+![rickroll-action preview](assets/social_preview.png)
+
 ```text
 $ git push
-> NEVER GONNA GIVE YOU UP  (white headline, amber dancer, grey verse)
+> NEVER GONNA GIVE YOU UP  (club blue headline, ginger dancer, grey verse)
 > Job summary: hijacked by Astley
 > Artifact: never-gonna-let-you-down-build-48213-1-815.zip
 > 1 build, 1 rickroll, 0 regrets — exit 0
@@ -64,15 +66,47 @@ get a `::warning::`, never a red X. The roll continues in the log regardless.
 The audio flags cross the ssh boundary explicitly (`RICKROLL_AUDIO=... RICKROLL_SECONDS=... bash -s`)
 — runner env does not teleport, and v1.0.1 learned that the hard way.
 
+Want audio on the runner instead of the living room? Same input, lower chaos —
+at level 3 the runner stays silent and the LAN target takes the song:
+
+```yaml
+- uses: shanerasm/rickroll-action@v1
+  with:
+    chaos_level: "1"
+    audio: "1"        # plays on the runner; needs yt-dlp + ffmpeg + mpv there
+```
+
 Requirements on the target: `bash`, and for audio `yt-dlp` plus `ffmpeg`
 (`yt-dlp -x` needs it) plus `mpv` (Linux) or `afplay` (macOS).
-or `afplay` (macOS). The key is written to a `mktemp` dir with `umask 077`
+The key is written to a `mktemp` dir with `umask 077`
 and shredded on exit — no persistent `~/.ssh` litter on self-hosted runners.
 
 **Security note for public repos:** a self-hosted runner attached to this repo
 will execute fork-PR code on your LAN. Either keep level 3 in a private repo,
 or let GitHub-hosted runners join your tailnet ephemerally
 (`tailscale/github-action` with a narrow `tag:rick-ci`) instead.
+
+## How it works
+
+A composite action: one `roll.sh` (zero dependencies, bash only) streams through
+your job log, optionally drops an artifact, optionally comments on the PR, and
+at level 3 is piped straight into `ssh 'bash -s'` on a machine you own. Audio
+flags cross the ssh boundary explicitly on the remote command line, because
+runner env does not teleport.
+
+The palette is sourced from the video, not from generic 1987: club blue (39)
+headline, ginger amber (214) dancer, grey (245) verse, one green (40) on
+`exit 0`. Everything else stays trench black.
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| `no audio played` warning | target missing `yt-dlp` + `ffmpeg` + `mpv`/`afplay` |
+| `could not comment (fork PRs…)` | fork PRs get a read-only token; level 2 needs `pull-requests: write` and a same-repo PR |
+| `no host key for …` warning | level 3 fell back to `ssh-keyscan`; set `lan_known_hosts` to pin properly |
+| audio cuts off | `audio_seconds` caps playback; the ssh session gets `audio_seconds + 90` |
+| silent blast announced | exit code 3 from `roll.sh` means audio was requested and nothing played — a `::warning::`, never a red X |
 
 ## The always-passing check
 
