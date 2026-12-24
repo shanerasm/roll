@@ -1,21 +1,22 @@
 # rickroll-action
 
-**Never gonna give you up. Never gonna let your CI be boring.**
+**Rickroll your CI logs, job summaries, PRs, and optionally your living room.**
 
-A GitHub Action that rickrolls your pipeline - your logs, your job summary,
-your artifacts, your pull requests, and (with a self-hosted runner) your
-actual physical surroundings.
+A GitHub Action that hijacks your pipeline at four escalating chaos levels —
+from rainbow ANSI in the job log all the way to playing the actual song out
+loud on a machine in your house.
 
 [![Rickroll Demo](https://github.com/shanerasm/roll/actions/workflows/demo.yml/badge.svg)](https://github.com/shanerasm/roll/actions/workflows/demo.yml)
-![Astley daily commit](https://github.com/shanerasm/roll/actions/workflows/astley-commit.yml/badge.svg)
+![Action tests](https://github.com/shanerasm/roll/actions/workflows/test.yml/badge.svg)
 ![Rickroll rate](https://img.shields.io/badge/rickroll_rate-100%25-red)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
 ```text
 $ git push
-> Never gonna give you up, never gonna let you down
-> Never gonna run around and desert your pipeline
-> 1 build, 1 rickroll, 0 regrets
+> NEVER GONNA GIVE YOU UP  (256-color rainbow, dancing stick figure included)
+> Job summary: hijacked by Astley
+> Artifact: never-gonna-let-you-down-48213-77.zip
+> 1 build, 1 rickroll, 0 regrets — exit 0
 ```
 
 ## Quickstart
@@ -32,73 +33,97 @@ jobs:
           chaos_level: "1"
 ```
 
-That's it. One step. Astley handles the rest.
+One step. `chaos_level` is validated (`0`–`3`, anything else fails loudly).
 
 ## Chaos levels
 
 | Level | What happens |
 |---|---|
 | `0` | Rainbow ANSI rickroll streaming through your job log |
-| `1` | + Job summary hijacked + `never-gonna-let-you-down.zip` artifact (run `open_me.sh` inside) |
-| `2` | + Astley comments on every pull request |
-| `3` | + LAN blast: SSHes into a machine on your network and plays the real thing out loud |
+| `1` | + Job summary hijacked + `never-gonna-let-you-down-*.zip` artifact (unique per job, run `open_me.sh` inside) |
+| `2` | + Astley comments on the PR — idempotently, one comment per PR that updates in place |
+| `3` | + LAN blast: streams `roll.sh` over ssh to a machine on your network and plays the real thing through its speakers |
 
-## The always-passing check
+Level 3 fails **soft**: unreachable host, missing inputs, dead players — you
+get a `::warning::`, never a red X. The roll continues in the log regardless.
 
-This repo ships a workflow literally named **Never gonna give you up**
-that always passes. Make it a required status check in branch protection.
-Now every merge to `main` is blessed by Astley, unconditionally.
-
-## The daily commit
-
-A cron job commits one line of lyrics to `ROLLLOG.md` every day at 06:06 UTC,
-authored by `Rick Astley <rick@astley.gov>`. The log grows forever.
-Check the commit graph. It's beautiful. It's 66 minutes a day of Astley.
-(06:06. It's 66. Get it?)
-
-## Chaos level 3: make noise in your house
-
-GitHub-hosted runners have no speakers. **Your** runners do. Register a
-self-hosted runner on any machine with audio (a home server, a gaming PC,
-a kitchen Mac Mini), then:
+### Level 3 inputs
 
 ```yaml
 - uses: shanerasm/roll@v1
   with:
     chaos_level: "3"
     audio: "1"
-    lan_host: "neo"            # anything reachable: Tailscale name, LAN IP...
+    lan_host: "neo"                  # Tailscale name, LAN IP, whatever ssh reaches
     lan_user: "shaner"
     lan_ssh_key: ${{ secrets.RICK_SSH_KEY }}
+    lan_known_hosts: ""              # optional; falls back to ssh-keyscan
 ```
 
-The runner SSHes to the target, drops `roll.sh` on it, and runs it with
-`RICKROLL_AUDIO=1` - the machine plays the actual song through its actual
-speakers while the CI badge stays cheerfully green. Tailscale not required
-if your runner is already on the LAN; very recommended if it isn't.
+Requirements on the target: `bash`, and for audio `yt-dlp` plus `mpv` (Linux)
+or `afplay` (macOS). The key is written to a `mktemp` dir with `umask 077`
+and shredded on exit — no persistent `~/.ssh` litter on self-hosted runners.
 
-Bonus targets: `afplay` on a Mac, `mpv` on Linux, a Plex force-cast to the
-TV, a smart display, whatever. `roll.sh` is a single portable bash script -
-it's in the artifact, grab it and go.
+**Security note for public repos:** a self-hosted runner attached to this repo
+will execute fork-PR code on your LAN. Either keep level 3 in a private repo,
+or let GitHub-hosted runners join your tailnet ephemerally
+(`tailscale/github-action` with a narrow `tag:rick-ci`) instead.
 
-## Use it anywhere
+## The always-passing check
 
-It's a plain composite action. Point it at any repo, any org:
+This repo ships a workflow whose **job** is literally named
+`Never gonna give you up` (GitHub names status checks after jobs, not
+workflows — that's the name you'll see in branch protection). Make it a
+required check. Every merge to `main` is now blessed by Astley, unconditionally.
 
-```yaml
-- uses: shanerasm/roll@v1
-```
+## The daily commit
 
-Org-wide rickroll day: call it from a reusable workflow across every repo
-in the org. Management will ask why the release notes all say
-"never gonna let you down." Management will not be told.
+Every day at 06:06 UTC — it's 66, that's the whole joke — `Rick Astley
+<rick@astley.gov>` commits one random lyric to `ROLLLOG.md` on the
+**`rolllog` branch**, so branch protection on `main` can never silence him.
+One commit a day, forever. Check the branch graph. It's beautiful.
+
+## PR comments (chaos 2)
+
+- One comment per PR, updated in place via a hidden `<!-- rickroll-action -->`
+  marker — no push spam.
+- Your workflow needs `permissions: pull-requests: write`.
+- Fork PRs get a read-only `GITHUB_TOKEN` by default, so comments from forks
+  will warn and move on. That's GitHub, not us.
+
+## Outputs
+
+| Output | Description |
+|---|---|
+| `artifact-name` | Name of the uploaded artifact (empty at chaos 0) |
+
+## Tested, honestly
+
+The `Action tests` workflow runs on every push: **shellcheck** on the scripts,
+**actionlint** on the action and workflows, the roll itself on a
+ubuntu × macos matrix at levels 0–1, and a test that `chaos_level: banana`
+fails exactly as promised. The "tested" claim in the fleet credits below is
+load-bearing now.
+
+## Roadmap: "Now Playing: Your Broken Build"
+
+The plan for the homelab crowd: when `main` goes red, an ephemeral
+GitHub-hosted runner joins your tailnet, pokes a tiny `rickd` container on
+your server holding your Plex token, and **interrupts whatever is playing on
+the TV with Rick, then resumes the movie at the exact offset**. Quiet hours,
+cooldown, kill switch, one allowlisted player. Not built yet — it's the next
+release. If you want to build it with us, the issues are open.
 
 ## Built by an agent fleet
 
-This action was designed, written, tested, and shipped end-to-end by an
-autonomous multi-machine agent fleet (a macOS orchestrator, a Windows node,
-a Linux server, and an Unraid box) with a human doing the approving.
-The human did the approving.
+Design, code, review, and release were done by an autonomous multi-machine
+agent fleet: a macOS orchestrator, a Windows node, a Linux server, and an
+Unraid box. A human supplied the tokens and checked the workflow box.
+
+The v1.0.1 review that shaped this release was performed by Claude Opus 5.6
+via OpenRouter, which found the broken LAN blast, the artifact collisions,
+the misnamed required check, and the inverted lyrics. The fleet fixed them
+in one sitting. Never gonna let a code review down.
 
 ## Lyrics
 
@@ -113,4 +138,5 @@ Never gonna tell a lie and hurt you
 
 ## License
 
-MIT - Copyright (c) 2026 Rick Astley. He'd want it that way.
+MIT — Copyright (c) 2026 Shane Rasmussen. In honor of Rick Astley, who never
+gave anyone a reason to stop shipping.
