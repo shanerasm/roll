@@ -9,7 +9,8 @@
 #   roll.sh --lyrics-only   plain lyrics, no ANSI (great for artifacts)
 #
 # Env:
-#   RICKROLL_AUDIO=1   also play the real thing (needs mpv or yt-dlp+afplay)
+#   RICKROLL_AUDIO=1   play the real thing, foreground, time-limited
+#                      (needs yt-dlp plus mpv or afplay)
 #
 set -u
 
@@ -22,12 +23,24 @@ for arg in "$@"; do
   esac
 done
 
-# In CI logs, \r animation and sleeps are pointless - go fast.
 if [ "${GITHUB_ACTIONS:-}" = "true" ] || [ "${CI:-}" = "true" ]; then FAST=1; fi
 
 S() { [ "$FAST" = 1 ] || sleep "$1"; }
 
-# 256-color rainbow palette (red -> orange -> yellow -> green -> cyan -> blue -> violet)
+limited() {
+  local secs="$1"; shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$secs" "$@" </dev/null
+  else
+    "$@" </dev/null &
+    local p=$!
+    sleep "$secs"
+    kill "$p" 2>/dev/null
+    wait "$p" 2>/dev/null
+    return 0
+  fi
+}
+
 PALETTE=(196 202 208 214 220 226 190 154 118 82 46 47 48 49 50 51 45 39 33 27)
 
 rainbow_line() {
@@ -41,7 +54,6 @@ rainbow_line() {
 
 colored() { printf '\033[38;5;%sm%s\033[0m\n' "$1" "$2"; }
 
-# One-line dancing Astley (arms go up, arms go down, spin, point)
 DANCE=(' o/  ' '\o/ ' ' o7 ' ' \o/ ' 'o\| ' ' /|o ')
 
 dance() {
@@ -83,14 +95,25 @@ if [ "$LYRICS_ONLY" = 1 ]; then
   exit 0
 fi
 
-# Optional real audio, in the background, for self-hosted runners with speakers.
+# Real audio: foreground + time-limited, survives job end, never eats stdin
+# when streamed over ssh 'bash -s'.
 if [ "${RICKROLL_AUDIO:-0}" = "1" ]; then
   URL="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-  if command -v mpv >/dev/null 2>&1; then
-    ( mpv --no-video --really-quiet "$URL" >/dev/null 2>&1 & )
-  elif command -v yt-dlp >/dev/null 2>&1 && command -v afplay >/dev/null 2>&1; then
-    ( yt-dlp -x --audio-format m4a -o /tmp/rickroll.m4a "$URL" >/dev/null 2>&1 && afplay /tmp/rickroll.m4a >/dev/null 2>&1 & )
+  audio_tmp="$(mktemp "${TMPDIR:-/tmp}/rickroll-XXXXXX.m4a")"
+  played=0
+  if command -v yt-dlp >/dev/null 2>&1; then
+    if yt-dlp -x --audio-format m4a -o "$audio_tmp" "$URL" >/dev/null 2>&1 && [ -s "$audio_tmp" ]; then
+      if command -v mpv >/dev/null 2>&1; then
+        limited 45 mpv --no-video --really-quiet "$audio_tmp" && played=1
+      elif command -v afplay >/dev/null 2>&1; then
+        limited 45 afplay "$audio_tmp" && played=1
+      fi
+    fi
+  elif command -v mpv >/dev/null 2>&1; then
+    limited 45 mpv --no-video --really-quiet "ytdl://dQw4w9WgXcQ" && played=1
   fi
+  rm -f "$audio_tmp"
+  [ "$played" = 1 ] || echo "roll.sh: no audio played (need yt-dlp plus mpv or afplay)" >&2
 fi
 
 rainbow_line "N E V E R   G O N N A   G I V E   Y O U   U P"
@@ -107,9 +130,9 @@ done
 
 echo ""
 dance 6
-colored 214 "Gonna give you up, gonna let you down"
-colored 208 "Gonna run around, gonna make you cry"
-colored 202 "Gonna say goodbye, gonna tell a lie"
+colored 214 "Never gonna give you up, never gonna let you down"
+colored 208 "Never gonna run around, never gonna make you cry"
+colored 202 "Never gonna say goodbye, never gonna tell a lie"
 colored 196 "...and hurt you"
 echo ""
 dance 8
