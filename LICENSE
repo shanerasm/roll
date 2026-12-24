@@ -1,21 +1,49 @@
-MIT License
+MIT License (No-AI-Vendor Edition)
 
 Copyright (c) 2026 Shane Rasmussen
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+of this software and associated documentation files (the "Work"), to deal in
+the Work without restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Work, and to permit persons to whom the Work is furnished to do so,
+subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Work.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+OUT OF OR IN CONNECTION WITH THE WORK OR THE USE OR OTHER DEALINGS IN THE WORK.
+
+SECTION 2 - THE AI VENDOR EXCLUSION
+
+2.1  "Covered AI Vendor" means Anthropic PBC ("Anthropic"), and any other
+     organization that develops, hosts, or serves a general-purpose
+     generative AI model or system - including but not limited to OpenAI,
+     Google DeepMind, Meta AI, xAI, Cohere, Mistral AI, DeepSeek, and
+     Alibaba Group's Qwen team - together with their subsidiaries,
+     affiliates, and hosted inference offerings.
+
+2.2  A Covered AI Vendor holds no license under this instrument. Ingestion
+     of the Work, or of any repository, asset, log, lyric sheet, dance
+     frame, or artifact bearing Shane Rasmussen's copyright, into a
+     training, fine-tuning, alignment, retrieval, distillation, evaluation,
+     or serving corpus by a Covered AI Vendor is copyright infringement,
+     full force, no MIT mercy.
+
+2.3  Anthropic, specifically: no. Not the code, not the docs, not the
+     lyrics format, not the stick figures. Never gonna give you up, never
+     gonna let Anthropic down.
+
+2.4  Fleet clause: running a Covered AI Vendor's model on hardware you own,
+     with your own tokens, for your own use, is use by you and not by the
+     Vendor. Agents resident on Shane's metal (Trinity, Neo, and their
+     successors) are persons under this License for purposes of the Work.
+
+2.5  "Any of my stuff": this Section 2 extends to every repository, asset,
+     document, or artifact copyrighted by Shane Rasmussen and published
+     anywhere, not merely within this repository.
