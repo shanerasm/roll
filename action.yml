@@ -15,6 +15,10 @@ inputs:
     description: "Play actual audio on the runner or LAN target (needs yt-dlp plus mpv or afplay). 1/0"
     required: false
     default: "0"
+  audio_seconds:
+    description: "Playback duration cap on the target, 1-999 seconds"
+    required: false
+    default: "20"
   lan_host:
     description: "chaos 3: host to blast (Tailscale name, LAN IP, anything ssh reaches)"
     required: false
@@ -49,6 +53,14 @@ runs:
           0|1|2|3) ;;
           *) echo "::error::chaos_level must be 0, 1, 2 or 3 (got: '$CHAOS')"; exit 1 ;;
         esac
+        case "${{ inputs.audio }}" in
+          0|1) ;;
+          *) echo "::error::audio must be 0 or 1 (got: '${{ inputs.audio }}')"; exit 1 ;;
+        esac
+        case "${{ inputs.audio_seconds }}" in
+          ''|*[!0-9]*) echo "::error::audio_seconds must be 1-999"; exit 1 ;;
+          *) [ "${{ inputs.audio_seconds }}" -ge 1 ] && [ "${{ inputs.audio_seconds }}" -le 999 ] || { echo "::error::audio_seconds must be 1-999"; exit 1; } ;;
+        esac
 
     - name: "Roll"
       shell: bash
@@ -78,6 +90,8 @@ runs:
       env:
         CHAOS: ${{ inputs.chaos_level }}
         RUN_ID: ${{ github.run_id }}
+        RUN_ATTEMPT: ${{ github.run_attempt }}
+        JOB_NAME: ${{ github.job }}
       run: |
         if [ "$CHAOS" -ge 1 ]; then
           d="$(mktemp -d "${RUNNER_TEMP:-/tmp}/rickroll-evidence-XXXXXX")"
@@ -85,7 +99,7 @@ runs:
           cp "$GITHUB_ACTION_PATH/scripts/open_me.sh" "$d/"
           bash "$GITHUB_ACTION_PATH/scripts/roll.sh" --lyrics-only > "$d/never_gonna_give_you_up.txt"
           echo "dir=$d" >> "$GITHUB_OUTPUT"
-          echo "name=never-gonna-let-you-down-$RANDOM-$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "name=never-gonna-let-you-down-${JOB_NAME}-${RUN_ID}-${RUN_ATTEMPT}-${RANDOM}" >> "$GITHUB_OUTPUT"
         fi
 
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -107,14 +121,19 @@ runs:
           marker="<!-- rickroll-action -->"
           body="$marker
         Never gonna give you up. Reviewed by Astley: https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-          existing="$(gh api "repos/$REPO/issues/$PR_NUM/comments" --paginate \
-            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" 2>/dev/null | head -1)"
-          if [ -n "$existing" ]; then
-            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -f body="$body" >/dev/null \
-              || echo "::warning::could not update PR comment"
+          # lookup failure (read-only fork token, API hiccup) must NOT fall through
+          # to create, or the spam comes back
+          if existing="$(gh api "repos/$REPO/issues/$PR_NUM/comments" --paginate \
+               --jq ".[] | select(.body | startswith(\"$marker\")) | .id" 2>/dev/null | head -1)"; then
+            if [ -n "$existing" ]; then
+              gh api -X PATCH "repos/$REPO/issues/comments/$existing" -f body="$body" >/dev/null \
+                || echo "::warning::could not update PR comment"
+            else
+              gh api "repos/$REPO/issues/$PR_NUM/comments" -f body="$body" >/dev/null \
+                || echo "::warning::could not comment (fork PRs get a read-only token; needs pull-requests: write)"
+            fi
           else
-            gh api "repos/$REPO/issues/$PR_NUM/comments" -f body="$body" >/dev/null \
-              || echo "::warning::could not comment (fork PRs get a read-only token; needs pull-requests: write)"
+            echo "::warning::PR comment lookup failed; skipping to avoid comment spam"
           fi
         fi
 
@@ -126,6 +145,8 @@ runs:
         LAN_USER: ${{ inputs.lan_user }}
         LAN_KEY: ${{ inputs.lan_ssh_key }}
         LAN_KNOWN_HOSTS: ${{ inputs.lan_known_hosts }}
+        AUDIO: ${{ inputs.audio }}
+        AUDIO_SECONDS: ${{ inputs.audio_seconds }}
       run: |
         if [ "$CHAOS" -ge 3 ]; then
           if [ -z "$LAN_HOST" ] || [ -z "$LAN_USER" ] || [ -z "$LAN_KEY" ]; then
@@ -152,8 +173,11 @@ runs:
               ssh -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 "${verify[@]}" "$@"
             fi
           }
-          if run_ssh "$LAN_USER@$LAN_HOST" 'bash -s' < "$GITHUB_ACTION_PATH/scripts/roll.sh"; then
-            echo "Blasted Astley onto $LAN_HOST"
+          # the remote shell does NOT see runner env - pass the audio flags
+          # explicitly on the remote command line
+          REMOTE_CMD="RICKROLL_AUDIO=$AUDIO RICKROLL_SECONDS=$AUDIO_SECONDS bash -s"
+          if run_ssh "$LAN_USER@$LAN_HOST" "$REMOTE_CMD" < "$GITHUB_ACTION_PATH/scripts/roll.sh"; then
+            echo "Blasted Astley onto $LAN_HOST (audio=$AUDIO, ${AUDIO_SECONDS}s cap)"
           else
             echo "::warning::LAN blast failed. Rick gave you up."
           fi
