@@ -41,17 +41,14 @@ limited() {
   fi
 }
 
-PALETTE=(196 202 208 214 220 226 190 154 118 82 46 47 48 49 50 51 45 39 33 27)
+# Restrained palette: white headline, amber accent, grey body. One green at
+# the end because exit 0 is a success and deserves a color.
+AMBER=214
+GREY=245
+WHITE=231
+GREEN=40
 
-rainbow_line() {
-  local s="$1" i ch
-  for ((i = 0; i < ${#s}; i++)); do
-    ch="${s:i:1}"
-    printf '\033[38;5;%sm%s\033[0m' "${PALETTE[i % ${#PALETTE[@]}]}" "$ch"
-  done
-  printf '\n'
-}
-
+headline() { printf '\033[1;38;5;%sm%s\033[0m\n' "$WHITE" "$1"; }
 colored() { printf '\033[38;5;%sm%s\033[0m\n' "$1" "$2"; }
 
 DANCE=(' o/  ' '\o/ ' ' o7 ' ' \o/ ' 'o\| ' ' /|o ')
@@ -61,7 +58,7 @@ dance() {
   if [ -t 1 ]; then
     for ((i = 0; i < n; i++)); do
       for d in "${DANCE[@]}"; do
-        printf '\033[38;5;226m%s\033[0m\r' "$d"
+        printf '\033[38;5;%sm%s\033[0m\r' "$AMBER" "$d"
         S 0.12
       done
     done
@@ -98,44 +95,46 @@ fi
 # Real audio: foreground + time-limited, survives job end, never eats stdin
 # when streamed over ssh 'bash -s'.
 if [ "${RICKROLL_AUDIO:-0}" = "1" ]; then
-  URL="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+  # non-interactive ssh has a thin PATH (homebrew installs live elsewhere)
+  export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+  URL="${RICKROLL_URL:-https://www.youtube.com/watch?v=dQw4w9WgXcQ}"
+  SECS="${RICKROLL_SECONDS:-45}"
   audio_tmp="$(mktemp "${TMPDIR:-/tmp}/rickroll-XXXXXX.m4a")"
   played=0
   if command -v yt-dlp >/dev/null 2>&1; then
-    if yt-dlp -x --audio-format m4a -o "$audio_tmp" "$URL" >/dev/null 2>&1 && [ -s "$audio_tmp" ]; then
+    if yt-dlp --no-playlist --socket-timeout 10 --retries 2 -x --audio-format m4a \
+         -o "$audio_tmp" "$URL" >/dev/null 2>&1 && [ -s "$audio_tmp" ]; then
       if command -v mpv >/dev/null 2>&1; then
-        limited 45 mpv --no-video --really-quiet "$audio_tmp" && played=1
+        limited "$SECS" mpv --no-video --really-quiet "$audio_tmp" && played=1
       elif command -v afplay >/dev/null 2>&1; then
-        limited 45 afplay "$audio_tmp" && played=1
+        limited "$SECS" afplay "$audio_tmp" && played=1
       fi
     fi
   elif command -v mpv >/dev/null 2>&1; then
-    limited 45 mpv --no-video --really-quiet "ytdl://dQw4w9WgXcQ" && played=1
+    limited "$SECS" mpv --no-video --really-quiet "ytdl://dQw4w9WgXcQ" && played=1
   fi
   rm -f "$audio_tmp"
   [ "$played" = 1 ] || echo "roll.sh: no audio played (need yt-dlp plus mpv or afplay)" >&2
 fi
 
-rainbow_line "N E V E R   G O N N A   G I V E   Y O U   U P"
-colored 220 "          Rick Astley - Never Gonna Give You Up (Official Video)"
+headline "N E V E R   G O N N A   G I V E   Y O U   U P"
+colored $GREY "          Rick Astley - Never Gonna Give You Up (Official Video)"
 echo ""
 dance 6
 
-i=0
 for line in "${VERSE[@]}"; do
-  colored "${PALETTE[i % ${#PALETTE[@]}]}" "$line"
-  i=$((i + 1))
+  colored $GREY "$line"
   S 0.3
 done
 
 echo ""
 dance 6
-colored 214 "Never gonna give you up, never gonna let you down"
-colored 208 "Never gonna run around, never gonna make you cry"
-colored 202 "Never gonna say goodbye, never gonna tell a lie"
-colored 196 "...and hurt you"
+colored $GREY "Never gonna give you up, never gonna let you down"
+colored $GREY "Never gonna run around, never gonna make you cry"
+colored $GREY "Never gonna say goodbye, never gonna tell a lie"
+colored $AMBER "...and hurt you"
 echo ""
 dance 8
 
-rainbow_line "T H I S   P I P E L I N E   H A S   B E E N   R I C K R O L L E D"
-colored 46 "exit 0 - never gonna let you down"
+headline "T H I S   P I P E L I N E   H A S   B E E N   R I C K R O L L E D"
+colored $GREEN "exit 0 - never gonna let you down"
