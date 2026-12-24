@@ -1,0 +1,28 @@
+name: Astley daily commit
+
+# Every day at 06:06 UTC (it's 66, get it?), a line of lyrics gets committed
+# by Rick Astley himself. ROLLLOG.md grows. History is made.
+
+on:
+  schedule:
+    - cron: "6 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  roll:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Commit as Rick
+        run: |
+          git config user.name "Rick Astley"
+          git config user.email "rick@astley.gov"
+          LYRIC=$(shuf -n 1 lyrics.txt)
+          echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) - $LYRIC" >> ROLLLOG.md
+          git add ROLLLOG.md
+          git commit -m "$LYRIC"
+          git push
