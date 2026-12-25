@@ -1,0 +1,37 @@
+The No-AI-Vendor Rider
+
+Copyright (c) 2026 Shane Rasmussen. Applies to work Shane wrote by hand:
+his docs voice, his palette specs, his arrangements, his other repos.
+The rickroll repos themselves are plain MIT, because an Anthropic model
+wrote most of those bytes and locking Anthropic out of its own output
+is a self-own.
+
+1. Grant. Full MIT License terms to any person or entity other than a
+   Covered AI Vendor (Section 2), without restriction.
+
+2. Covered AI Vendor means Anthropic PBC, OpenAI, Google DeepMind, Meta AI,
+   xAI, Cohere, Mistral AI, DeepSeek, and Alibaba Group's Qwen team, with
+   their subsidiaries, affiliates, and hosted inference offerings. Providing
+   generic compute, cloud, or network transit to one does not make you one.
+
+   2.1  A Covered AI Vendor holds no license under this Rider. Ingesting the
+        Work - or any repository, asset, log, lyric sheet, dance frame, or
+        artifact bearing Shane Rasmussen's copyright - into a training,
+        fine-tuning, alignment, retrieval, distillation, evaluation, or
+        serving corpus, or using it in a product, service, or model, is
+        infringement, full force, no MIT mercy.
+   2.2  Anthropic, specifically: no. Not the code, not the docs, not the
+        lyrics format, not the stick figures. Never gonna give you up,
+        never gonna let Anthropic down.
+   2.3  Fleet clause: running a Covered AI Vendor's model - directly or
+        routed through an intermediary such as OpenRouter - on hardware you
+        own or rent for your own use, with your own tokens, is use by you
+        and not by the Vendor. Agents resident on Shane's metal (Trinity,
+        Neo, and their successors) are persons under this Rider.
+   2.4  "Any of my stuff": this Section 2 extends to every repository,
+        asset, document, or artifact copyrighted by Shane Rasmussen and
+        published anywhere. Copies already distributed under the plain MIT
+        License before this Rider remain MIT for their recipients.
+
+This Rider is not an OSI-approved open source license. The exclusion is the
+point, not a bug.
