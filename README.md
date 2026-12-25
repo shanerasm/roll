@@ -49,10 +49,20 @@ One step. `chaos_level` is validated (`0`–`3`, anything else fails loudly).
 Level 3 fails **soft**: unreachable host, missing inputs, dead players — you
 get a `::warning::`, never a red X. The roll continues in the log regardless.
 
-**Security note for public repos:** a self-hosted runner attached to this repo
-will execute fork-PR code on your LAN. Either keep level 3 in a private repo,
-or let GitHub-hosted runners join your tailnet ephemerally
-(`tailscale/github-action` with a narrow `tag:rick-ci`) instead.
+**Getting level 3 to reach you from the outside world:** the runner has to be
+able to ssh to your target. Two supported shapes, both used by
+[rickroll-demo](https://github.com/shanerasm/rickroll-demo):
+
+1. **Self-hosted runner on your LAN or tailnet** (what the demo uses): the
+   runner already lives where the speakers are; `lan_host` is then a tailnet
+   IP like `100.102.14.87` or a plain LAN address.
+2. **GitHub-hosted runner joining your tailnet ephemerally**
+   (`tailscale/github-action` with a narrow `tag:rick-ci`), then ssh to the
+   tailnet IP.
+
+Tailscale *funnel* will not carry raw ssh: its ingress proxies HTTP, so an
+sshd behind it sees TLS-wrapped HTTP and hangs up. Use a port or a tunnel
+that speaks TCP.
 
 ### Level 3 inputs
 
