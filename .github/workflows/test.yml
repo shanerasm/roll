@@ -109,7 +109,9 @@ jobs:
           echo "level 3 mock: env crossed, mpv invoked, no silence warning"
 
   pr-comment:
-    if: github.event_name == 'pull_request'
+    # forks get a read-only token; demanding exactly one comment there would
+    # red-X outside contributors for following the instructions
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     env:
       PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -118,14 +120,49 @@ jobs:
       - uses: ./
         with:
           chaos_level: "2"
-      - name: comment exists
+      - uses: ./
+        with:
+          chaos_level: "2"
+      - name: idempotent - two invocations, one comment
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           n=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
                 --jq '.[] | select(.body | startswith("<!-- rickroll-action -->")) | .id' | wc -l)
           echo "rickroll comments on PR: $n"
-          [ "$n" -eq 1 ] || { echo "::error::expected exactly 1 rickroll comment, got $n"; exit 1; }
+          [ "$n" -eq 1 ] || { echo "::error::expected exactly 1 rickroll comment after two runs, got $n"; exit 1; }
+
+  level3-silent:
+    # ssh-only fakes, no players: the exit-3 silence path that bug #1 survived
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: fake ssh only (no yt-dlp, no mpv)
+        run: |
+          mkdir -p "$RUNNER_TEMP/fakebin"
+          cat > "$RUNNER_TEMP/fakebin/ssh" <<'EOS'
+          #!/usr/bin/env bash
+          while [ $# -gt 0 ]; do
+            case "$1" in -i|-o) shift 2 ;; *) break ;; esac
+          done
+          host="$1"; shift
+          echo "ssh-exec $host env: $*" >> /tmp/ssh-ran.log
+          bash -c "$*" 2>&1 | tee /tmp/remote.log
+          exit ${PIPESTATUS[0]}
+          EOS
+          chmod +x "$RUNNER_TEMP/fakebin"/ssh
+          echo "$RUNNER_TEMP/fakebin" >> "$GITHUB_PATH"
+      - uses: ./
+        with:
+          chaos_level: "3"
+          audio: "1"
+          lan_host: "silenthost"
+          lan_user: "rick"
+          lan_ssh_key: "-----BEGIN FAKE-----"
+      - name: silence is warned, not failed
+        run: |
+          grep -q "no audio played" /tmp/remote.log || { echo "::error::silent blast did not say so"; exit 1; }
+          echo "level3-silent: exit 3 warned, job stayed green"
 
   lookup-failure:
     runs-on: ubuntu-latest
