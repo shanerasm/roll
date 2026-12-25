@@ -35,6 +35,10 @@ inputs:
     description: "chaos 3: known_hosts line(s) for lan_host; falls back to ssh-keyscan"
     required: false
     default: ""
+  lan_port:
+    description: "chaos 3: ssh port on lan_host (443 for a tailscale funnel endpoint)"
+    required: false
+    default: "22"
 
 outputs:
   artifact-name:
@@ -136,6 +140,7 @@ runs:
         LAN_USER: ${{ inputs.lan_user }}
         LAN_KEY: ${{ inputs.lan_ssh_key }}
         LAN_KNOWN_HOSTS: ${{ inputs.lan_known_hosts }}
+        LAN_PORT: ${{ inputs.lan_port }}
         AUDIO: ${{ steps.resolve.outputs.audio }}
         AUDIO_SECONDS: ${{ inputs.audio_seconds }}
         ACTION_PATH: ${{ github.action_path }}
