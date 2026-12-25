@@ -9,7 +9,7 @@ a machine in your house.
 [![Rickroll Demo](https://github.com/shanerasm/rickroll-action/actions/workflows/demo.yml/badge.svg)](https://github.com/shanerasm/rickroll-action/actions/workflows/demo.yml)
 ![Action tests](https://github.com/shanerasm/rickroll-action/actions/workflows/test.yml/badge.svg)
 ![Rickroll rate](https://img.shields.io/badge/rickroll_rate-100%25-red)
-![License](https://img.shields.io/badge/license-MIT%20(no%20AI%20vendors)-yellow)
+![License](https://img.shields.io/badge/license-MIT-yellow)
 
 ![rickroll-action preview](assets/social_preview.png)
 
@@ -60,7 +60,7 @@ or let GitHub-hosted runners join your tailnet ephemerally
 - uses: shanerasm/rickroll-action@v1
   with:
     chaos_level: "3"
-    audio: "1"
+    # audio: auto-on at chaos 3 (speakers are the point); set "0" to stay quiet
     audio_seconds: "20"              # playback cap on the target, 1-999
     lan_host: "neo"                  # Tailscale name, LAN IP, whatever ssh reaches
     lan_user: "shaner"
@@ -71,8 +71,10 @@ or let GitHub-hosted runners join your tailnet ephemerally
 The audio flags cross the ssh boundary explicitly (`RICKROLL_AUDIO=... RICKROLL_SECONDS=... bash -s`)
 — runner env does not teleport.
 
-Want audio on the runner instead of the living room? Same input, lower chaos —
-at level 3 the runner stays silent and the LAN target takes the song:
+Audio is automatic: on at chaos 3 (the LAN target has speakers; that is the
+whole point), off elsewhere. At level 3 the runner itself stays silent even
+if you set `audio: "1"` — the living room takes the song. Want audio on the
+runner instead? Lower chaos:
 
 ```yaml
 - uses: shanerasm/rickroll-action@v1
@@ -177,15 +179,15 @@ Never gonna tell a lie and hurt you
 
 ## License
 
-MIT (No-AI-Vendor Edition) — Copyright (c) 2026 Shane Rasmussen, human author
-of record: the tokens, the keys, the machines, and the review were his; the
-agent fleet executed. In honor of Rick Astley, who never gave anyone a reason
-to stop shipping.
+Plain MIT — Copyright (c) 2026 Shane Rasmussen, human author of record: the
+tokens, the keys, the machines, and the review were his; the agent fleet
+executed. In honor of Rick Astley, who never gave anyone a reason to stop
+shipping.
 
-Humans, homelabs, and companies get the full MIT grant. Covered AI Vendors —
-Anthropic named first, then everyone who serves a general-purpose generative
-model — hold no license: ingesting this Work into a training, retrieval,
-distillation, or serving corpus is infringement, full force, no MIT mercy.
-Agents resident on Shane's own metal are persons under the License, because
-the tokens came from a human and the box got checked. See [LICENSE](LICENSE)
-for the exact terms, including the fleet clause.
+No riders here, on purpose: an Anthropic model wrote most of these bytes,
+and locking Anthropic out of its own output is a self-own. The
+No-AI-Vendor Rider ([LICENSE-RIDER](LICENSE-RIDER)) is reserved for work
+Shane wrote by hand — docs voice, palette specs, arrangements, the rest of
+the shelf — where a training exclusion actually has teeth. Agents resident
+on Shane's metal are persons under it, because the tokens came from a human
+and the box got checked.
