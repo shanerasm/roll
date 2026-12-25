@@ -24,9 +24,12 @@ that can fail is your build, and that's on you.
 - `matrix-roll` — chaos 0 and 1 on ubuntu and macos
 - `invalid-input` — `chaos_level: banana` must fail loudly
 - `level3-mock` — fake `ssh`/`yt-dlp`/`mpv` on PATH; asserts the audio flags
-  cross the ssh boundary, that mpv actually runs, and that a silent blast is
-  announced as silence (exit 3)
-- `pr-comment` — exactly one idempotent comment per PR
+  cross the ssh boundary and that mpv actually runs past the cap
+- `level3-silent` — ssh-only fakes, no players: asserts the exit-3 silence
+  path warns and the job stays green
+- `pr-comment` — two invocations of the action, exactly one comment (real
+  idempotency, not a single run); skipped on fork PRs, whose read-only token
+  can't comment at all
 - `lookup-failure` — dead token takes the warn-and-skip path, never spam
 
 Run `roll.sh` locally before touching it: `bash scripts/roll.sh --fast`, and
