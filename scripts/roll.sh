@@ -159,11 +159,11 @@ echo ""
 dance 8
 
 headline "T H I S   P I P E L I N E   H A S   B E E N   R I C K R O L L E D"
-colored $GREEN "exit 0 - never gonna let you down"
-
 # audio was asked for and nothing played: distinct code so callers can warn
-# instead of announcing a silent blast as a success
+# instead of announcing a silent blast as a success - and no green lie above it
 if [ "${RICKROLL_AUDIO:-0}" = 1 ] && [ "$played" = 0 ]; then
+  colored $AMBER "exit 3 - silence (no player on this machine)"
   exit 3
 fi
+colored $GREEN "exit 0 - never gonna let you down"
 exit 0
