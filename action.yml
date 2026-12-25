@@ -44,6 +44,9 @@ outputs:
   artifact-name:
     description: "Name of the uploaded artifact (empty when chaos_level is 0)"
     value: ${{ steps.evidence.outputs.name }}
+  blast-status:
+    description: "chaos 3: played | silent | failed | skipped"
+    value: ${{ steps.lan.outputs.status }}
 
 runs:
   using: "composite"
@@ -132,7 +135,8 @@ runs:
           bash "$GITHUB_ACTION_PATH/scripts/pr_comment.sh"
         fi
 
-    - name: "LAN blast"
+    - id: lan
+      name: "LAN blast"
       shell: bash
       env:
         CHAOS: ${{ inputs.chaos_level }}
