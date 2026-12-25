@@ -23,7 +23,7 @@ jobs:
       - name: Commit as Rick (on the rolllog branch)
         run: |
           git config user.name "Rick Astley"
-          git config user.email "rick@astley.gov"
+          git config user.email "astley@users.noreply.github.com"
           LYRICS=(
             "Never gonna give you up"
             "Never gonna let you down"
