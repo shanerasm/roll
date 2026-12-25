@@ -12,9 +12,9 @@ inputs:
     required: false
     default: "1"
   audio:
-    description: "Play actual audio on the runner (chaos<3) or LAN target (chaos 3). Needs yt-dlp plus ffmpeg plus mpv or afplay on the target. 1/0"
+    description: "1/0; empty (default) = auto: audio ON at chaos 3 because speakers are the point, off elsewhere. Needs yt-dlp plus ffmpeg plus mpv or afplay on the target."
     required: false
-    default: "0"
+    default: ""
   audio_seconds:
     description: "Playback duration cap on the target, 1-999 seconds"
     required: false
@@ -54,10 +54,22 @@ runs:
         SECS: ${{ inputs.audio_seconds }}
       run: bash "$GITHUB_ACTION_PATH/scripts/validate_inputs.sh"
 
+    - name: "Resolve audio (empty = auto)"
+      id: resolve
+      shell: bash
+      env:
+        AUDIO: ${{ inputs.audio }}
+        CHAOS: ${{ inputs.chaos_level }}
+      run: |
+        if [ -z "$AUDIO" ]; then
+          if [ "$CHAOS" -ge 3 ]; then AUDIO=1; else AUDIO=0; fi
+        fi
+        echo "audio=$AUDIO" >> "$GITHUB_OUTPUT"
+
     - name: "Roll"
       shell: bash
       env:
-        AUDIO_IN: ${{ inputs.audio }}
+        AUDIO_IN: ${{ steps.resolve.outputs.audio }}
         CHAOS: ${{ inputs.chaos_level }}
         RICKROLL_SECONDS: ${{ inputs.audio_seconds }}
         ACTION_PATH: ${{ github.action_path }}
@@ -124,7 +136,7 @@ runs:
         LAN_USER: ${{ inputs.lan_user }}
         LAN_KEY: ${{ inputs.lan_ssh_key }}
         LAN_KNOWN_HOSTS: ${{ inputs.lan_known_hosts }}
-        AUDIO: ${{ inputs.audio }}
+        AUDIO: ${{ steps.resolve.outputs.audio }}
         AUDIO_SECONDS: ${{ inputs.audio_seconds }}
         ACTION_PATH: ${{ github.action_path }}
       run: |
