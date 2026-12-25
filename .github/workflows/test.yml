@@ -143,7 +143,7 @@ jobs:
           cat > "$RUNNER_TEMP/fakebin/ssh" <<'EOS'
           #!/usr/bin/env bash
           while [ $# -gt 0 ]; do
-            case "$1" in -i|-o) shift 2 ;; *) break ;; esac
+            case "$1" in -i|-o|-p) shift 2 ;; *) break ;; esac
           done
           host="$1"; shift
           echo "ssh-exec $host env: $*" >> /tmp/ssh-ran.log
@@ -163,6 +163,47 @@ jobs:
         run: |
           grep -q "no audio played" /tmp/remote.log || { echo "::error::silent blast did not say so"; exit 1; }
           echo "level3-silent: exit 3 warned, job stayed green"
+
+  retry-success:
+    # first ssh attempt dies, second succeeds: the Windows cmd.exe retry path
+    # must report the retry's result, not the first failure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: fake ssh that fails once
+        run: |
+          mkdir -p "$RUNNER_TEMP/fakebin"
+          cat > "$RUNNER_TEMP/fakebin/ssh" <<'EOS'
+          #!/usr/bin/env bash
+          while [ $# -gt 0 ]; do
+            case "$1" in -i|-o|-p) shift 2 ;; *) break ;; esac
+          done
+          host="$1"; shift
+          n=$(cat /tmp/ssh-count 2>/dev/null || echo 0)
+          n=$((n + 1)); echo "$n" > /tmp/ssh-count
+          if [ "$n" -eq 1 ]; then
+            echo "Connection closed by 10.0.0.1 port 443" >&2
+            exit 255
+          fi
+          echo "ssh-exec $host env: $*" >> /tmp/ssh-ran.log
+          bash -c "$*" 2>&1 | tee /tmp/remote.log
+          exit ${PIPESTATUS[0]}
+          EOS
+          chmod +x "$RUNNER_TEMP/fakebin"/ssh
+          echo "$RUNNER_TEMP/fakebin" >> "$GITHUB_PATH"
+      - id: roll
+        uses: ./
+        with:
+          chaos_level: "3"
+          audio: "0"
+          lan_host: "retryhost"
+          lan_user: "rick"
+          lan_ssh_key: "-----BEGIN FAKE-----"
+      - name: retry success is reported as played
+        run: |
+          [ "${{ steps.roll.outputs.blast-status }}" = "played" ] || { echo "::error::blast-status was ${{ steps.roll.outputs.blast-status }}, want played"; exit 1; }
+          grep -q "ssh-exec" /tmp/ssh-ran.log || { echo "::error::second ssh attempt never ran"; exit 1; }
+          echo "retry-success: first attempt 255, retry played, status=played"
 
   lookup-failure:
     runs-on: ubuntu-latest
