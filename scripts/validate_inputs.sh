@@ -7,8 +7,8 @@ case "${CHAOS:-}" in
   *) echo "::error::chaos_level must be 0, 1, 2 or 3 (got: '$CHAOS')"; exit 1 ;;
 esac
 case "${AUDIO:-}" in
-  0|1) ;;
-  *) echo "::error::audio must be 0 or 1 (got: '$AUDIO')"; exit 1 ;;
+  ''|0|1) ;;
+  *) echo "::error::audio must be 0, 1 or empty for auto (got: '$AUDIO')"; exit 1 ;;
 esac
 case "${SECS:-}" in
   ''|*[!0-9]*) echo "::error::audio_seconds must be 1-999"; exit 1 ;;
