@@ -25,9 +25,9 @@ SSH_TIMEOUT=45
 [ "${AUDIO:-0}" = "1" ] && SSH_TIMEOUT=$((10#${AUDIO_SECONDS:-20} + 90))
 run_ssh() {
   if command -v timeout >/dev/null 2>&1; then
-    timeout "$SSH_TIMEOUT" ssh -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 "${verify[@]}" "$@"
+    timeout "$SSH_TIMEOUT" ssh -i "$d/key" -p "${LAN_PORT:-22}" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 "${verify[@]}" "$@"
   else
-    ssh -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 "${verify[@]}" "$@"
+    ssh -i "$d/key" -p "${LAN_PORT:-22}" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 "${verify[@]}" "$@"
   fi
 }
 # the remote shell does NOT see runner env - pass the audio flags explicitly
