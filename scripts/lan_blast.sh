@@ -16,6 +16,7 @@ elif ssh-keyscan -p "${LAN_PORT:-22}" -T 5 "$LAN_HOST" > "$d/known_hosts" 2>/dev
   # keyscan trusts whoever answered; this is convenience, not verification.
   # Pin properly with lan_known_hosts if the host matters.
   verify=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$d/known_hosts")
+  echo "::warning::host key taken from ssh-keyscan of $LAN_HOST - trusts whoever answered; pin lan_known_hosts if it matters"
 else
   verify=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
   echo "::warning::no host key for $LAN_HOST and ssh-keyscan failed - running unverified"
@@ -38,12 +39,19 @@ if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
   # Windows OpenSSH defaults to cmd.exe, where the env-prefix syntax dies;
   # retry with cmd-style set. Silence (3) and success (0) never retry.
   REMOTE_CMD="set RICKROLL_AUDIO=${AUDIO:-0}& set RICKROLL_SECONDS=${AUDIO_SECONDS:-20}& bash -s"
-  rc2=0
-  run_ssh "$LAN_USER@$LAN_HOST" "$REMOTE_CMD" < "${ACTION_PATH}/scripts/roll.sh" || rc2=$?
-  [ "$rc2" -ne 0 ] && rc=$rc2
+  case "$rc" in 255|124) ;;  # connection/auth/timeout: replaying would double the song
+    *) rc2=0
+       run_ssh "$LAN_USER@$LAN_HOST" "$REMOTE_CMD" < "${ACTION_PATH}/scripts/roll.sh" || rc2=$?
+       rc=$rc2 ;;
+  esac
 fi
+status=failed
 case "$rc" in
-  0) echo "Blasted Astley onto $LAN_HOST (audio=${AUDIO:-0}, ${AUDIO_SECONDS:-20}s cap)" ;;
-  3) echo "::warning::Blasted Astley onto $LAN_HOST but silence: no player there (need yt-dlp plus ffmpeg plus mpv or afplay)" ;;
+  0) status=played
+     echo "Blasted Astley onto $LAN_HOST (audio=${AUDIO:-0}, ${AUDIO_SECONDS:-20}s cap)" ;;
+  3) status=silent
+     echo "::warning::Blasted Astley onto $LAN_HOST but silence: no player there (need yt-dlp plus ffmpeg plus mpv or afplay)" ;;
   *) echo "::warning::LAN blast failed (ssh rc=$rc). Rick gave you up." ;;
 esac
+if [ -z "${LAN_HOST:-}" ] || [ -z "${LAN_USER:-}" ] || [ -z "${LAN_KEY:-}" ]; then status=skipped; fi
+echo "status=$status" >> "${GITHUB_OUTPUT:-/dev/null}"
