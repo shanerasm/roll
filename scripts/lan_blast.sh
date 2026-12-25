@@ -12,7 +12,7 @@ printf '%s\n' "$LAN_KEY" > "$d/key"
 if [ -n "${LAN_KNOWN_HOSTS:-}" ]; then
   printf '%s\n' "$LAN_KNOWN_HOSTS" > "$d/known_hosts"
   verify=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$d/known_hosts")
-elif ssh-keyscan -T 5 "$LAN_HOST" > "$d/known_hosts" 2>/dev/null && [ -s "$d/known_hosts" ]; then
+elif ssh-keyscan -p "${LAN_PORT:-22}" -T 5 "$LAN_HOST" > "$d/known_hosts" 2>/dev/null && [ -s "$d/known_hosts" ]; then
   # keyscan trusts whoever answered; this is convenience, not verification.
   # Pin properly with lan_known_hosts if the host matters.
   verify=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$d/known_hosts")
