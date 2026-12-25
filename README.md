@@ -49,6 +49,11 @@ One step. `chaos_level` is validated (`0`–`3`, anything else fails loudly).
 Level 3 fails **soft**: unreachable host, missing inputs, dead players — you
 get a `::warning::`, never a red X. The roll continues in the log regardless.
 
+**Security note for public repos:** a self-hosted runner attached to this repo
+will execute fork-PR code on your LAN. Either keep level 3 in a private repo,
+or let GitHub-hosted runners join your tailnet ephemerally
+(`tailscale/github-action` with a narrow `tag:rick-ci`) instead.
+
 ### Level 3 inputs
 
 ```yaml
@@ -64,7 +69,7 @@ get a `::warning::`, never a red X. The roll continues in the log regardless.
 ```
 
 The audio flags cross the ssh boundary explicitly (`RICKROLL_AUDIO=... RICKROLL_SECONDS=... bash -s`)
-— runner env does not teleport, and v1.0.1 learned that the hard way.
+— runner env does not teleport.
 
 Want audio on the runner instead of the living room? Same input, lower chaos —
 at level 3 the runner stays silent and the LAN target takes the song:
@@ -79,12 +84,7 @@ at level 3 the runner stays silent and the LAN target takes the song:
 Requirements on the target: `bash`, and for audio `yt-dlp` plus `ffmpeg`
 (`yt-dlp -x` needs it) plus `mpv` (Linux) or `afplay` (macOS).
 The key is written to a `mktemp` dir with `umask 077`
-and shredded on exit — no persistent `~/.ssh` litter on self-hosted runners.
-
-**Security note for public repos:** a self-hosted runner attached to this repo
-will execute fork-PR code on your LAN. Either keep level 3 in a private repo,
-or let GitHub-hosted runners join your tailnet ephemerally
-(`tailscale/github-action` with a narrow `tag:rick-ci`) instead.
+and deleted on exit — no persistent `~/.ssh` litter on self-hosted runners.
 
 ## How it works
 
@@ -118,7 +118,7 @@ required check. Every merge to `main` is now blessed by Astley, unconditionally.
 ## The daily commit
 
 Every day at 06:06 UTC — it's 66, that's the whole joke — `Rick Astley
-<rick@astley.gov>` commits one random lyric to `ROLLLOG.md` on the
+<astley@users.noreply.github.com>` commits one random lyric to `ROLLLOG.md` on the
 **`rolllog` branch**, so branch protection on `main` can never silence him.
 One commit a day, forever. Check the branch graph. It's beautiful.
 
@@ -177,16 +177,15 @@ Never gonna tell a lie and hurt you
 
 ## License
 
-MIT — Copyright (c) 2026 Shane Rasmussen. In honor of Rick Astley, who never
-gave anyone a reason to stop shipping.
+MIT (No-AI-Vendor Edition) — Copyright (c) 2026 Shane Rasmussen, human author
+of record: the tokens, the keys, the machines, and the review were his; the
+agent fleet executed. In honor of Rick Astley, who never gave anyone a reason
+to stop shipping.
 
-
-## License
-
-MIT (No-AI-Vendor Edition). Humans, homelabs, and companies get the full MIT
-grant. Covered AI Vendors - Anthropic named first, then everyone who serves a
-general-purpose generative model - hold no license: ingesting this Work into a
-training, retrieval, distillation, or serving corpus is infringement, full
-force, no MIT mercy. Agents resident on Shane's own metal are persons under
-the License, because the tokens came from a human and the box got checked.
-See [LICENSE](LICENSE) for the exact terms, including the fleet clause.
+Humans, homelabs, and companies get the full MIT grant. Covered AI Vendors —
+Anthropic named first, then everyone who serves a general-purpose generative
+model — hold no license: ingesting this Work into a training, retrieval,
+distillation, or serving corpus is infringement, full force, no MIT mercy.
+Agents resident on Shane's own metal are persons under the License, because
+the tokens came from a human and the box got checked. See [LICENSE](LICENSE)
+for the exact terms, including the fleet clause.
